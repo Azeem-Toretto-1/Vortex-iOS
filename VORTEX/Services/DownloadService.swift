@@ -13,6 +13,7 @@ protocol DownloadServiceProtocol: AnyObject {
     func retryDownload(id: UUID)
     func cancelDownload(id: UUID)
     func clearCompleted()
+    func clearCompletedLocalFileReferences()
 }
 
 /// Production-oriented `URLSession` & Background `URLSession` download manager.
@@ -252,6 +253,20 @@ final class URLSessionDownloadService: NSObject, ObservableObject, DownloadServi
     func clearCompleted() {
         tasks.removeAll { $0.state == .completed || $0.state == .cancelled || $0.state == .failed }
         persistTasks()
+    }
+
+    func clearCompletedLocalFileReferences() {
+        var didModify = false
+        for index in tasks.indices where tasks[index].state == .completed {
+            if tasks[index].localFileName != nil {
+                tasks[index].localFileName = nil
+                tasks[index].statusNotice = "Media file removed from Offline Library."
+                didModify = true
+            }
+        }
+        if didModify {
+            persistTasks()
+        }
     }
 
     // MARK: - Restoration & Helpers

@@ -89,6 +89,7 @@ final class VortexAppGroupTests: XCTestCase {
             func retryDownload(id: UUID) {}
             func cancelDownload(id: UUID) {}
             func clearCompleted() {}
+            func clearCompletedLocalFileReferences() {}
         }
 
         final class StubLibrary: ObservableObject, MediaLibraryServiceProtocol {
@@ -161,6 +162,7 @@ final class VortexAppGroupTests: XCTestCase {
             func retryDownload(id: UUID) {}
             func cancelDownload(id: UUID) {}
             func clearCompleted() {}
+            func clearCompletedLocalFileReferences() {}
         }
 
         final class StubLibrary: ObservableObject, MediaLibraryServiceProtocol {
@@ -248,6 +250,7 @@ final class VortexAppGroupTests: XCTestCase {
             func retryDownload(id: UUID) {}
             func cancelDownload(id: UUID) {}
             func clearCompleted() {}
+            func clearCompletedLocalFileReferences() {}
         }
 
         final class StubLibrary: ObservableObject, MediaLibraryServiceProtocol {
@@ -320,5 +323,76 @@ final class VortexAppGroupTests: XCTestCase {
         busyAnalyzer.delayNanoseconds = 0
         await vm4.handlePendingShareRequest(reqQueued, baseDirectoryURL: tempDirectoryURL)
         XCTAssertNil(VortexAppGroup.peekNextPendingRequest(baseDirectoryURL: tempDirectoryURL))
+    }
+
+    @MainActor
+    func testClearingPendingLinksWhileRequestIsInFlightDoesNotCorruptOrPreventCompletion() async throws {
+        final class DelayedAnalyzer: VideoSourceAnalyzerProtocol {
+            func analyze(urlString: String) async throws -> VideoAnalysisResult {
+                try await Task.sleep(nanoseconds: 60_000_000)
+                let url = try XCTUnwrap(URL(string: urlString))
+                return VideoAnalysisResult(
+                    sourceURL: url,
+                    suggestedTitle: "In-Flight Clip",
+                    hostDisplayName: url.host ?? "example.com",
+                    availableQualities: [.unknown],
+                    isDirectMediaFile: true,
+                    authorizationNote: "Direct"
+                )
+            }
+        }
+
+        final class StubDownloads: ObservableObject, DownloadServiceProtocol {
+            @Published var tasks: [DownloadTaskItem] = []
+            var tasksPublisher: Published<[DownloadTaskItem]>.Publisher { $tasks }
+            func enqueueDownload(from analysis: VideoAnalysisResult, quality: VideoQuality) {}
+            func pauseDownload(id: UUID) {}
+            func resumeDownload(id: UUID) {}
+            func retryDownload(id: UUID) {}
+            func cancelDownload(id: UUID) {}
+            func clearCompleted() {}
+            func clearCompletedLocalFileReferences() {}
+        }
+
+        final class StubLibrary: ObservableObject, MediaLibraryServiceProtocol {
+            @Published var videos: [VideoItem] = []
+            var videosPublisher: Published<[VideoItem]>.Publisher { $videos }
+            func loadLibrary() {}
+            func localFileURL(for item: VideoItem) -> URL? { nil }
+            func thumbnailURL(for item: VideoItem) -> URL? { nil }
+            func importDownloadedFile(from temporaryURL: URL, title: String, sourceURL: URL, quality: VideoQuality) async throws -> VideoItem {
+                fatalError("Not used")
+            }
+            func deleteVideo(id: UUID) throws {}
+            func removeSampleVideos() {}
+            func clearAllVideos() throws {}
+        }
+
+        let inFlightURL = try XCTUnwrap(URL(string: "https://example.com/inflight.mp4"))
+        let queuedURL = try XCTUnwrap(URL(string: "https://example.com/queued2.mp4"))
+        VortexAppGroup.enqueuePendingURL(inFlightURL, baseDirectoryURL: tempDirectoryURL)
+        VortexAppGroup.enqueuePendingURL(queuedURL, baseDirectoryURL: tempDirectoryURL)
+        let req1 = try XCTUnwrap(VortexAppGroup.peekNextPendingRequest(baseDirectoryURL: tempDirectoryURL))
+
+        let vm = HomeViewModel(
+            analyzer: DelayedAnalyzer(),
+            downloadService: StubDownloads(),
+            mediaLibrary: StubLibrary(),
+            settings: SettingsService()
+        )
+
+        let task = Task {
+            await vm.handlePendingShareRequest(req1, baseDirectoryURL: tempDirectoryURL)
+        }
+        await Task.yield()
+
+        // Clear all pending links while req1 is actively analyzing
+        VortexAppGroup.clearAllPendingRequests(baseDirectoryURL: tempDirectoryURL)
+        XCTAssertTrue(VortexAppGroup.allPendingRequests(baseDirectoryURL: tempDirectoryURL).isEmpty)
+
+        await task.value
+        // In-flight request still completed analysis cleanly without crashing or corrupting queue
+        XCTAssertEqual(vm.analysisResult?.suggestedTitle, "In-Flight Clip")
+        XCTAssertTrue(VortexAppGroup.allPendingRequests(baseDirectoryURL: tempDirectoryURL).isEmpty)
     }
 }

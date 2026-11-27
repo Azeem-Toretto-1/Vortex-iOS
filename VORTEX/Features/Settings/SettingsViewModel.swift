@@ -94,6 +94,7 @@ final class SettingsViewModel: ObservableObject {
         do {
             try mediaLibrary.clearAllVideos()
             progressStore?.clearAll()
+            downloadService?.clearCompletedLocalFileReferences()
             refreshStorage()
         } catch {
             errorMessage = error.localizedDescription

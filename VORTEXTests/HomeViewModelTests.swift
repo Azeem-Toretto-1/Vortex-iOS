@@ -35,6 +35,7 @@ final class HomeViewModelTests: XCTestCase {
         func retryDownload(id: UUID) {}
         func cancelDownload(id: UUID) {}
         func clearCompleted() {}
+        func clearCompletedLocalFileReferences() {}
     }
 
     private final class StubMediaLibrary: ObservableObject, MediaLibraryServiceProtocol {

@@ -20,6 +20,7 @@ final class DownloadsViewModelTests: XCTestCase {
         func retryDownload(id: UUID) { retriedIDs.append(id) }
         func cancelDownload(id: UUID) { cancelledIDs.append(id) }
         func clearCompleted() { didClearCompleted = true }
+        func clearCompletedLocalFileReferences() {}
     }
 
     func testSeparatesActiveAndCompletedDownloadsAndForwardsActions() {

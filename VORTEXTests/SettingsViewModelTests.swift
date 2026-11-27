@@ -118,4 +118,60 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertTrue(VortexAppGroup.allPendingRequests(baseDirectoryURL: tempDirectoryURL).isEmpty)
         XCTAssertFalse(library.videos.isEmpty)
     }
+
+    func testClearAllOfflineMediaClearsCompletedLocalFileReferencesAndPreservesActiveDownloads() async throws {
+        let library = LocalMediaLibraryService(baseDirectoryURL: tempDirectoryURL, seedSamplesIfEmpty: false)
+        let sourceTempFile = tempDirectoryURL.appendingPathComponent("clip.mp4")
+        try Data("mock-video".utf8).write(to: sourceTempFile)
+        let imported = try await library.importDownloadedFile(
+            from: sourceTempFile,
+            title: "Clip",
+            sourceURL: URL(string: "https://example.com/clip.mp4")!,
+            quality: .unknown
+        )
+
+        let store = DownloadPersistenceStore(baseDirectoryURL: tempDirectoryURL)
+        store.saveTasks([
+            DownloadTaskItem(
+                title: "Active Transfer",
+                sourceURL: URL(string: "https://example.com/active.mp4")!,
+                quality: .unknown,
+                state: .paused
+            ),
+            DownloadTaskItem(
+                title: "Clip",
+                sourceURL: URL(string: "https://example.com/clip.mp4")!,
+                quality: .unknown,
+                state: .completed,
+                progress: 1.0,
+                localFileName: imported.localFileName
+            )
+        ])
+
+        let downloadService = URLSessionDownloadService(
+            mediaLibrary: library,
+            settings: SettingsService(),
+            storageService: LocalStorageService(),
+            persistenceStore: store
+        )
+
+        let viewModel = SettingsViewModel(
+            settings: SettingsService(),
+            storageService: LocalStorageService(),
+            mediaLibrary: library,
+            downloadService: downloadService,
+            pendingShareBaseDirectoryURL: tempDirectoryURL
+        )
+
+        viewModel.clearAllOfflineMedia()
+
+        XCTAssertTrue(library.videos.isEmpty)
+        XCTAssertEqual(downloadService.tasks.count, 2)
+        let active = downloadService.tasks.first { $0.title == "Active Transfer" }
+        let completed = downloadService.tasks.first { $0.title == "Clip" }
+        XCTAssertEqual(active?.state, .paused)
+        XCTAssertEqual(completed?.state, .completed)
+        XCTAssertNil(completed?.localFileName)
+        XCTAssertNotNil(completed?.statusNotice)
+    }
 }
