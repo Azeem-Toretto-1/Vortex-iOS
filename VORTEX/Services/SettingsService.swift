@@ -7,7 +7,6 @@ final class SettingsService: ObservableObject {
     private enum Keys {
         static let defaultQuality = "vortex.settings.defaultQuality"
         static let wifiOnlyDownloads = "vortex.settings.wifiOnlyDownloads"
-        static let backgroundDownloads = "vortex.settings.backgroundDownloads"
         static let autoPlayNext = "vortex.settings.autoPlayNext"
     }
 
@@ -17,10 +16,6 @@ final class SettingsService: ObservableObject {
 
     @Published var wifiOnlyDownloads: Bool {
         didSet { UserDefaults.standard.set(wifiOnlyDownloads, forKey: Keys.wifiOnlyDownloads) }
-    }
-
-    @Published var backgroundDownloadsEnabled: Bool {
-        didSet { UserDefaults.standard.set(backgroundDownloadsEnabled, forKey: Keys.backgroundDownloads) }
     }
 
     @Published var autoPlayNext: Bool {
@@ -35,12 +30,6 @@ final class SettingsService: ObservableObject {
             self.wifiOnlyDownloads = true
         } else {
             self.wifiOnlyDownloads = UserDefaults.standard.bool(forKey: Keys.wifiOnlyDownloads)
-        }
-
-        if UserDefaults.standard.object(forKey: Keys.backgroundDownloads) == nil {
-            self.backgroundDownloadsEnabled = true
-        } else {
-            self.backgroundDownloadsEnabled = UserDefaults.standard.bool(forKey: Keys.backgroundDownloads)
         }
 
         self.autoPlayNext = UserDefaults.standard.bool(forKey: Keys.autoPlayNext)

@@ -174,4 +174,38 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertNil(completed?.localFileName)
         XCTAssertNotNil(completed?.statusNotice)
     }
+
+    func testSettingsServiceDefaultsAndPersistence() {
+        let keys = [
+            "vortex.settings.defaultQuality",
+            "vortex.settings.wifiOnlyDownloads",
+            "vortex.settings.autoPlayNext"
+        ]
+        let previousValues = Dictionary(uniqueKeysWithValues: keys.map { ($0, UserDefaults.standard.object(forKey: $0)) })
+        defer {
+            for (key, value) in previousValues {
+                if let value {
+                    UserDefaults.standard.set(value, forKey: key)
+                } else {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
+            }
+        }
+
+        keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+
+        let fresh = SettingsService()
+        XCTAssertEqual(fresh.defaultQuality, .fullHD1080p)
+        XCTAssertTrue(fresh.wifiOnlyDownloads)
+        XCTAssertFalse(fresh.autoPlayNext)
+
+        fresh.defaultQuality = .hd720p
+        fresh.wifiOnlyDownloads = false
+        fresh.autoPlayNext = true
+
+        let reloaded = SettingsService()
+        XCTAssertEqual(reloaded.defaultQuality, .hd720p)
+        XCTAssertFalse(reloaded.wifiOnlyDownloads)
+        XCTAssertTrue(reloaded.autoPlayNext)
+    }
 }

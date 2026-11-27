@@ -89,11 +89,20 @@ struct SettingsView: View {
 
                     Divider().background(VortexTheme.border)
 
-                    toggleRow(
-                        title: "Background Transfers",
-                        subtitle: "Continue downloads when VORTEX is in background",
-                        isOn: $viewModel.settings.backgroundDownloadsEnabled
-                    )
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Background Transfers")
+                                .font(VortexTheme.Typography.cardTitle)
+                                .foregroundStyle(VortexTheme.textPrimary)
+                            Text("Managed by iOS Background URLSession so active transfers survive app suspension")
+                                .font(VortexTheme.Typography.caption)
+                                .foregroundStyle(VortexTheme.textSecondary)
+                        }
+                        Spacer()
+                        Text("Always On")
+                            .font(VortexTheme.Typography.caption)
+                            .foregroundStyle(VortexTheme.accent)
+                    }
                 }
             }
         }
