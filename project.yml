@@ -1,0 +1,73 @@
+name: VORTEX
+options:
+  bundleIdPrefix: com.vortex
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1" # iPhone (iPhone 11 and newer)
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  VORTEX:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: VORTEX
+        excludes:
+          - "Resources/Info.plist"
+          - "Resources/VORTEX.entitlements"
+    dependencies:
+      - target: VORTEXShareExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vortex.app
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: VORTEX/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: VORTEX/Resources/VORTEX.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        DEVELOPMENT_ASSET_PATHS: ""
+        ENABLE_PREVIEWS: YES
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+        SUPPORTS_MACCATALYST: NO
+
+  VORTEXShareExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: VORTEXShareExtension
+        excludes:
+          - "Info.plist"
+          - "VORTEXShareExtension.entitlements"
+      - path: VORTEX/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vortex.app.ShareExtension
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: VORTEXShareExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: VORTEXShareExtension/VORTEXShareExtension.entitlements
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+        SUPPORTS_MACCATALYST: NO
+
+  VORTEXTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: VORTEXTests
+    dependencies:
+      - target: VORTEX
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vortex.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
