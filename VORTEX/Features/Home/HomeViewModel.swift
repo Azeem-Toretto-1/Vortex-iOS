@@ -55,6 +55,11 @@ final class HomeViewModel: ObservableObject {
     }
 
     func analyzeURL() async {
+        _ = await performAnalyzeURL()
+    }
+
+    @discardableResult
+    private func performAnalyzeURL() async -> Result<VideoAnalysisResult, Error> {
         errorMessage = nil
         analysisResult = nil
         isAnalyzing = true
@@ -68,8 +73,10 @@ final class HomeViewModel: ObservableObject {
             } else if let first = result.availableQualities.first {
                 selectedQuality = first
             }
+            return .success(result)
         } catch {
             errorMessage = error.localizedDescription
+            return .failure(error)
         }
     }
 
@@ -106,13 +113,53 @@ final class HomeViewModel: ObservableObject {
         _ request: VortexAppGroup.PendingShareRequest,
         baseDirectoryURL: URL? = nil
     ) async {
+        guard !isAnalyzing else { return }
         guard handledShareRequestIDs.insert(request.id).inserted else { return }
         guard let url = SharedURLExtractor.validatedHTTPURL(from: request.urlString) else {
             VortexAppGroup.markRequestConsumed(id: request.id, baseDirectoryURL: baseDirectoryURL)
             return
         }
 
-        VortexAppGroup.markRequestConsumed(id: request.id, baseDirectoryURL: baseDirectoryURL)
-        await handleIncomingSharedURL(url)
+        urlInput = url.absoluteString
+        let outcome = await performAnalyzeURL()
+
+        switch outcome {
+        case .success:
+            VortexAppGroup.markRequestConsumed(id: request.id, baseDirectoryURL: baseDirectoryURL)
+        case .failure(let error):
+            if Self.isTransientAnalysisError(error) {
+                // Keep request in App Group queue so it survives app termination.
+                return
+            }
+            VortexAppGroup.markRequestConsumed(id: request.id, baseDirectoryURL: baseDirectoryURL)
+        }
+    }
+
+    private static func isTransientAnalysisError(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut,
+                 .notConnectedToInternet,
+                 .networkConnectionLost,
+                 .cannotConnectToHost,
+                 .dnsLookupFailed,
+                 .cannotFindHost:
+                return true
+            default:
+                return false
+            }
+        }
+        if let vortexError = error as? VortexError {
+            switch vortexError {
+            case .networkTimeout, .serverUnavailable:
+                return true
+            case .httpError(let statusCode):
+                return [408, 429, 500, 502, 503, 504].contains(statusCode)
+            default:
+                return false
+            }
+        }
+        return false
     }
 }
