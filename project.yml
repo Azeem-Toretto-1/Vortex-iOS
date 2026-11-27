@@ -71,3 +71,15 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.vortex.app.tests
         GENERATE_INFOPLIST_FILE: YES
         SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+
+schemes:
+  VORTEX:
+    build:
+      targets:
+        VORTEX: all
+        VORTEXShareExtension: all
+        VORTEXTests: [test]
+    test:
+      config: Debug
+      targets:
+        - VORTEXTests

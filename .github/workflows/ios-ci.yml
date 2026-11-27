@@ -1,0 +1,139 @@
+name: iOS CI (Build & XCTest)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Test VORTEX (iOS Simulator)
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check Xcode Environment
+        id: xcode
+        run: |
+          XCODE_VER=$(xcodebuild -version | tr '\n' ' ')
+          echo "version=${XCODE_VER}" >> "$GITHUB_OUTPUT"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode Project
+        id: xcodegen
+        run: |
+          xcodegen generate
+          if [ ! -d "VORTEX.xcodeproj" ]; then
+            echo "VORTEX.xcodeproj was not generated."
+            exit 1
+          fi
+          xcodebuild -list -project VORTEX.xcodeproj
+
+      - name: Select Available iOS Simulator
+        id: simulator
+        run: |
+          SIM_INFO=$(python3 - <<'PY'
+          import json, subprocess, sys
+
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
+          data = json.loads(raw)
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS-" not in runtime:
+                  continue
+              version_str = runtime.split("iOS-")[-1].replace("-", ".")
+              try:
+                  version_tuple = tuple(int(p) for p in version_str.split("."))
+              except ValueError:
+                  version_tuple = (0,)
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      candidates.append((version_tuple, d["name"], d["udid"]))
+
+          if not candidates:
+              sys.exit(1)
+
+          candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
+          _, name, udid = candidates[0]
+          print(f"{udid}|{name}")
+          PY
+          )
+          SIM_UDID="${SIM_INFO%%|*}"
+          SIM_NAME="${SIM_INFO#*|}"
+          echo "udid=${SIM_UDID}" >> "$GITHUB_OUTPUT"
+          echo "name=${SIM_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Selected Simulator: ${SIM_NAME} (${SIM_UDID})"
+          xcrun simctl boot "${SIM_UDID}" || true
+
+      - name: Build VORTEX for iOS Simulator
+        id: build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project VORTEX.xcodeproj \
+            -scheme VORTEX \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee xcodebuild-build.log
+
+      - name: Run VORTEXTests on iOS Simulator
+        id: test
+        run: |
+          set -o pipefail
+          rm -rf TestResults.xcresult
+          xcodebuild test \
+            -project VORTEX.xcodeproj \
+            -scheme VORTEX \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee xcodebuild-test.log
+
+      - name: Report CI Results
+        if: always()
+        run: |
+          EXECUTED_COUNT=$(grep -E "Test Case '.*' (passed|failed)" xcodebuild-test.log 2>/dev/null | wc -l | tr -d ' ' || echo "0")
+          FAILED_CASES=$(grep -E "Test Case '.*' failed" xcodebuild-test.log 2>/dev/null || true)
+
+          {
+            echo "## VORTEX iOS CI Summary"
+            echo "- **Xcode**: ${{ steps.xcode.outputs.version }}"
+            echo "- **Simulator**: ${{ steps.simulator.outputs.name }} (${{ steps.simulator.outputs.udid }})"
+            echo "- **XcodeGen**: ${{ steps.xcodegen.outcome }}"
+            echo "- **Build (`VORTEX` + `VORTEXShareExtension`)**: ${{ steps.build.outcome }}"
+            echo "- **XCTest (`VORTEXTests`)**: ${{ steps.test.outcome }}"
+            echo "- **Executed Test Cases**: ${EXECUTED_COUNT}"
+            if [ -n "${FAILED_CASES}" ]; then
+              echo ""
+              echo "### Failed Tests"
+              echo '```'
+              echo "${FAILED_CASES}"
+              echo '```'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Build & Test Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vortex-ios-ci-logs
+          path: |
+            xcodebuild-build.log
+            xcodebuild-test.log
+            TestResults.xcresult
+          if-no-files-found: ignore
