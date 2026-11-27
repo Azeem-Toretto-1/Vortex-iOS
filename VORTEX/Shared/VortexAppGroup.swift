@@ -53,6 +53,13 @@ enum VortexAppGroup {
         }
     }
 
+    static func clearAllPendingRequests(baseDirectoryURL: URL? = nil) {
+        guard let fileURL = queueFileURL(baseDirectoryURL: baseDirectoryURL) else { return }
+        coordinateQueue(at: fileURL) { queue in
+            queue.removeAll()
+        }
+    }
+
     static func allPendingRequests(baseDirectoryURL: URL? = nil) -> [PendingShareRequest] {
         guard let fileURL = queueFileURL(baseDirectoryURL: baseDirectoryURL) else { return [] }
         var snapshot: [PendingShareRequest] = []

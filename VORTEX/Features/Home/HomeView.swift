@@ -87,7 +87,7 @@ struct HomeView: View {
                 .font(VortexTheme.Typography.screenTitle)
                 .foregroundStyle(VortexTheme.textPrimary)
 
-            Text("Paste an authorized media link or Internet Archive URL to inspect metadata and save for offline playback.")
+            Text("Paste a direct media link to save for offline playback, or an Internet Archive / Vimeo URL to inspect metadata.")
                 .font(VortexTheme.Typography.body)
                 .foregroundStyle(VortexTheme.textSecondary)
                 .lineSpacing(3)
@@ -349,6 +349,30 @@ struct HomeView: View {
                     VortexPrimaryButton("Queue Download", systemImage: "arrow.down.circle.fill") {
                         if viewModel.startDownload() {
                             onOpenDownloads()
+                        }
+                    }
+                } else if !result.isDownloadEligible && !result.availableQualities.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Detected Variants (Metadata Only)")
+                            .font(VortexTheme.Typography.caption)
+                            .foregroundStyle(VortexTheme.textSecondary)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(result.availableQualities) { quality in
+                                    Text(quality.shortLabel)
+                                        .font(VortexTheme.Typography.caption)
+                                        .foregroundStyle(VortexTheme.textSecondary)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 8)
+                                        .background(VortexTheme.background)
+                                        .clipShape(Capsule())
+                                        .overlay(
+                                            Capsule()
+                                                .stroke(VortexTheme.border, lineWidth: 1)
+                                        )
+                                }
+                            }
                         }
                     }
                 }

@@ -4,6 +4,8 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @State private var showClearAllConfirmation = false
+    @State private var showClearDownloadHistoryConfirmation = false
+    @State private var showClearPendingLinksConfirmation = false
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -24,16 +26,40 @@ struct SettingsView: View {
             viewModel.refreshStorage()
         }
         .confirmationDialog(
-            "Clear All Offline Media?",
+            "Clear Offline Library?",
             isPresented: $showClearAllConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Delete All Videos", role: .destructive) {
+            Button("Delete All Videos & Progress", role: .destructive) {
                 viewModel.clearAllOfflineMedia()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently removes all downloaded videos and thumbnails from VORTEX storage.")
+            Text("This permanently deletes all downloaded media files, thumbnails, library records, and playback progress. Active downloads and download history are not affected.")
+        }
+        .confirmationDialog(
+            "Clear Download History?",
+            isPresented: $showClearDownloadHistoryConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Download History", role: .destructive) {
+                viewModel.clearDownloadHistory()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes completed, failed, and cancelled transfer records. Active downloads and saved Library videos are preserved.")
+        }
+        .confirmationDialog(
+            "Clear Pending Shared Links?",
+            isPresented: $showClearPendingLinksConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Shared Links", role: .destructive) {
+                viewModel.clearPendingSharedLinks()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes queued links from the Share Extension that have not yet been analyzed.")
         }
     }
 
@@ -158,45 +184,87 @@ struct SettingsView: View {
                             .foregroundStyle(VortexTheme.textPrimary)
                     }
 
-                    if viewModel.hasSampleVideos || viewModel.totalVideosCount > 0 || viewModel.hasPlaybackHistory {
+                    if viewModel.hasSampleVideos || viewModel.totalVideosCount > 0 || viewModel.hasPlaybackHistory || viewModel.hasDownloadHistory || viewModel.hasPendingSharedLinks {
                         Divider().background(VortexTheme.border)
 
                         VStack(spacing: VortexTheme.Spacing.sm) {
-                            HStack(spacing: VortexTheme.Spacing.sm) {
-                                if viewModel.hasSampleVideos {
-                                    Button {
-                                        viewModel.removeSampleVideos()
-                                    } label: {
-                                        Text("Remove Samples")
-                                            .font(VortexTheme.Typography.caption)
-                                            .foregroundStyle(VortexTheme.textPrimary)
-                                            .frame(maxWidth: .infinity, minHeight: 44)
-                                            .background(VortexTheme.surfaceElevated)
-                                            .clipShape(RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous)
-                                                    .stroke(VortexTheme.border, lineWidth: 1)
-                                            )
+                            if viewModel.hasSampleVideos || viewModel.hasPlaybackHistory {
+                                HStack(spacing: VortexTheme.Spacing.sm) {
+                                    if viewModel.hasSampleVideos {
+                                        Button {
+                                            viewModel.removeSampleVideos()
+                                        } label: {
+                                            Text("Remove Samples")
+                                                .font(VortexTheme.Typography.caption)
+                                                .foregroundStyle(VortexTheme.textPrimary)
+                                                .frame(maxWidth: .infinity, minHeight: 44)
+                                                .background(VortexTheme.surfaceElevated)
+                                                .clipShape(RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous))
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous)
+                                                        .stroke(VortexTheme.border, lineWidth: 1)
+                                                )
+                                        }
+                                        .buttonStyle(VortexScaleButtonStyle())
                                     }
-                                    .buttonStyle(VortexScaleButtonStyle())
-                                }
 
-                                if viewModel.hasPlaybackHistory {
-                                    Button {
-                                        viewModel.clearPlaybackHistory()
-                                    } label: {
-                                        Text("Clear History")
-                                            .font(VortexTheme.Typography.caption)
-                                            .foregroundStyle(VortexTheme.textPrimary)
-                                            .frame(maxWidth: .infinity, minHeight: 44)
-                                            .background(VortexTheme.surfaceElevated)
-                                            .clipShape(RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous)
-                                                    .stroke(VortexTheme.border, lineWidth: 1)
-                                            )
+                                    if viewModel.hasPlaybackHistory {
+                                        Button {
+                                            viewModel.clearPlaybackHistory()
+                                        } label: {
+                                            Text("Clear History")
+                                                .font(VortexTheme.Typography.caption)
+                                                .foregroundStyle(VortexTheme.textPrimary)
+                                                .frame(maxWidth: .infinity, minHeight: 44)
+                                                .background(VortexTheme.surfaceElevated)
+                                                .clipShape(RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous))
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous)
+                                                        .stroke(VortexTheme.border, lineWidth: 1)
+                                                )
+                                        }
+                                        .buttonStyle(VortexScaleButtonStyle())
                                     }
-                                    .buttonStyle(VortexScaleButtonStyle())
+                                }
+                            }
+
+                            if viewModel.hasDownloadHistory || viewModel.hasPendingSharedLinks {
+                                HStack(spacing: VortexTheme.Spacing.sm) {
+                                    if viewModel.hasDownloadHistory {
+                                        Button {
+                                            showClearDownloadHistoryConfirmation = true
+                                        } label: {
+                                            Text("Clear Download History")
+                                                .font(VortexTheme.Typography.caption)
+                                                .foregroundStyle(VortexTheme.textPrimary)
+                                                .frame(maxWidth: .infinity, minHeight: 44)
+                                                .background(VortexTheme.surfaceElevated)
+                                                .clipShape(RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous))
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous)
+                                                        .stroke(VortexTheme.border, lineWidth: 1)
+                                                )
+                                        }
+                                        .buttonStyle(VortexScaleButtonStyle())
+                                    }
+
+                                    if viewModel.hasPendingSharedLinks {
+                                        Button {
+                                            showClearPendingLinksConfirmation = true
+                                        } label: {
+                                            Text("Clear Shared Links")
+                                                .font(VortexTheme.Typography.caption)
+                                                .foregroundStyle(VortexTheme.textPrimary)
+                                                .frame(maxWidth: .infinity, minHeight: 44)
+                                                .background(VortexTheme.surfaceElevated)
+                                                .clipShape(RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous))
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: VortexTheme.Radius.sm, style: .continuous)
+                                                        .stroke(VortexTheme.border, lineWidth: 1)
+                                                )
+                                        }
+                                        .buttonStyle(VortexScaleButtonStyle())
+                                    }
                                 }
                             }
 

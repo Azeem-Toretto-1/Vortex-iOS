@@ -61,7 +61,8 @@ final class AppContainer: ObservableObject {
             settings: settings,
             storageService: storage,
             mediaLibrary: library,
-            progressStore: progressStore
+            progressStore: progressStore,
+            downloadService: downloads
         )
     }
 }

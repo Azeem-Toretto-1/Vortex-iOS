@@ -258,7 +258,7 @@ final class AuthorizedVideoSourceAnalyzerTests: XCTestCase {
 
         XCTAssertEqual(result.platformName, "Internet Archive")
         XCTAssertEqual(result.suggestedTitle, "Apollo 11 Launch")
-        XCTAssertTrue(result.isDownloadEligible)
+        XCTAssertFalse(result.isDownloadEligible)
         XCTAssertTrue(result.hasVerifiedQuality)
         XCTAssertEqual(result.availableQualities, [.fullHD1080p, .hd720p])
         XCTAssertEqual(
@@ -310,7 +310,7 @@ final class AuthorizedVideoSourceAnalyzerTests: XCTestCase {
         let analyzer = AuthorizedVideoSourceAnalyzer(providers: [provider])
         let result = try await analyzer.analyze(urlString: "https://archive.org/details/mixed-archive")
 
-        XCTAssertTrue(result.isDownloadEligible)
+        XCTAssertFalse(result.isDownloadEligible)
         // Private 1080p file must be excluded; 360p must NOT be fabricated as 480p
         XCTAssertEqual(result.availableQualities, [.unknown])
         XCTAssertFalse(result.hasVerifiedQuality)
@@ -427,6 +427,24 @@ final class AuthorizedVideoSourceAnalyzerTests: XCTestCase {
         )
 
         service.enqueueDownload(from: metadataOnly, quality: .unknown)
+        XCTAssertTrue(service.tasks.isEmpty)
+
+        // Internet Archive metadata-only result must also be rejected by DownloadService
+        let archiveURL = try XCTUnwrap(URL(string: "https://archive.org/details/apollo-11-launch"))
+        let archiveVariant = try XCTUnwrap(URL(string: "https://archive.org/download/apollo-11-launch/apollo_720.mp4"))
+        let archiveResult = VideoAnalysisResult(
+            sourceURL: archiveURL,
+            platformName: "Internet Archive",
+            suggestedTitle: "Apollo 11 Launch",
+            hostDisplayName: "archive.org",
+            availableQualities: [.hd720p],
+            variantURLs: [.hd720p: archiveVariant],
+            hasVerifiedQuality: true,
+            isDownloadEligible: false,
+            isDirectMediaFile: false,
+            authorizationNote: "Metadata Only"
+        )
+        service.enqueueDownload(from: archiveResult, quality: .hd720p)
         XCTAssertTrue(service.tasks.isEmpty)
         try? FileManager.default.removeItem(at: tempDir)
     }

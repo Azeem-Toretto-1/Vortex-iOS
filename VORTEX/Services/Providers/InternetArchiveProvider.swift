@@ -142,14 +142,14 @@ final class InternetArchiveProvider: VideoSourceProvider {
             variantURLs: variantURLs,
             variantSizes: variantSizes,
             hasVerifiedQuality: hasVerifiedQuality,
-            isDownloadEligible: true,
+            isDownloadEligible: false,
             contentType: isAudioOnlyItem ? "audio/mp4" : "video/mp4",
             estimatedDurationSeconds: primaryDuration,
             estimatedFileSizeBytes: variantSizes[firstQuality],
             isDirectMediaFile: false,
-            authorizationNote: "Official Internet Archive Metadata API. Public visibility does not guarantee copyright permission; verify the item's license before downloading.",
+            authorizationNote: "Metadata Only: Public availability on Internet Archive does not establish download permission. Downloading is disabled until license verification is supported.",
             formatCompatibilityNote: isAudioOnlyItem
-                ? "Audio-only file. Downloadable for offline storage, but not playable in the video player."
+                ? "Audio-only file. Not playable in the video player."
                 : "MP4/MOV/M4V container supported by AVPlayer when encoded with H.264/HEVC/AAC."
         )
     }
